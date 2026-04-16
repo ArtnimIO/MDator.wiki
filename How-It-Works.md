@@ -17,8 +17,8 @@ Discovery  -->  Model  -->  Emission
 (Roslyn symbols)  (value-equatable records)  (C# source text)
 ```
 
-1. **Discovery** -- Roslyn syntax and semantic providers identify handler classes, closed behaviors, and open behavior attributes.
-2. **Model** -- Discovered information is flattened into value-equatable records (`HandlerInfo`, `BehaviorInfo`, `PipelineModel`) that enable Roslyn's incremental caching.
+1. **Discovery** -- Roslyn syntax and semantic providers identify handler classes, closed behaviors, open behavior attributes, and cross-assembly request types (via `[assembly: KnownRequest]` on referenced assemblies).
+2. **Model** -- Discovered information is flattened into value-equatable records (`HandlerInfo`, `BehaviorInfo`, `CrossAssemblyRequestInfo`, `PipelineModel`) that enable Roslyn's incremental caching.
 3. **Emission** -- `MediatorEmitter` transforms the model into the generated C# file.
 
 ## Phase 1: Discovery
@@ -45,6 +45,8 @@ Behaviors are discovered through two paths:
 **Closed behaviors** -- `BehaviorDiscovery.ClassifyClosed` finds non-abstract, non-open-generic classes that implement `IPipelineBehavior<TRequest, TResponse>` or `IStreamPipelineBehavior<TRequest, TResponse>`. These are registered in DI under the framework interface and resolved at runtime via `GetServices<IPipelineBehavior<,>>()`. Open-generic classes are explicitly skipped to avoid double registration with the attribute path.
 
 **Open behaviors** -- `MDatorIncrementalGenerator.ExtractOpenBehaviors` reads `[assembly: OpenBehavior(typeof(...))]` attributes from the compilation's assembly-level attributes. For each attribute, it extracts the behavior type and `Order` value, then determines the `BehaviorKind` (Request or Stream) by checking if the type implements `IStreamPipelineBehavior<,>`.
+
+**Cross-assembly requests** -- `MDatorIncrementalGenerator.ExtractCrossAssemblyRequests` reads `[assembly: KnownRequest(typeof(...))]` attributes from directly referenced assemblies via `compilation.SourceModule.ReferencedAssemblySymbols`. For each attribute, it resolves the request type symbol, classifies it by inspecting its interfaces (`IRequest<T>`, `IRequest`, `IStreamRequest<T>`, `INotification`), and produces a `CrossAssemblyRequestInfo` record. Types already handled by same-assembly handlers are deduplicated during emission.
 
 **Source:** `src/MDator.SourceGenerator/Discovery/BehaviorDiscovery.cs`
 
@@ -75,12 +77,14 @@ The top-level model record that feeds the emitter:
 internal sealed record PipelineModel(
     string RootNamespace,
     EquatableArray<HandlerInfo> Handlers,
-    EquatableArray<BehaviorInfo> Behaviors);
+    EquatableArray<BehaviorInfo> Behaviors,
+    EquatableArray<CrossAssemblyRequestInfo> CrossAssemblyRequests);
 ```
 
 - `RootNamespace` -- The consuming assembly's name. Used as the namespace for generated code (e.g., `MDator.Generated.MyApp`).
 - `Handlers` -- All discovered handlers, pre/post processors, and exception handlers/actions.
 - `Behaviors` -- All discovered behaviors (both closed from class scan and open from attributes).
+- `CrossAssemblyRequests` -- Request/notification types discovered via `[assembly: KnownRequest]` on referenced assemblies.
 
 The record is value-equatable so Roslyn's incremental pipeline can short-circuit emission when nothing relevant changed between compilations.
 
@@ -171,6 +175,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using MDator;
+
+[assembly: global::MDator.KnownRequestAttribute(typeof(global::MyApp.GetUser))]
+[assembly: global::MDator.KnownRequestAttribute(typeof(global::MyApp.CreateOrder))]
+// ... one per handler's request/notification type
 
 namespace MDator.Generated.{AssemblyName}
 {

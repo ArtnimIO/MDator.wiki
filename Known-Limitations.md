@@ -2,25 +2,23 @@
 
 ## Overview
 
-MDator is functional for single-assembly projects and covers the full MediatR API surface (requests, notifications, pipeline behaviors, streaming, exception handling, pre/post processors). However, there are known limitations in multi-assembly scenarios and certain edge cases documented below.
+MDator covers the full MediatR API surface (requests, notifications, pipeline behaviors, streaming, exception handling, pre/post processors) for both single-assembly and multi-assembly projects. Cross-assembly requests are dispatched at compile time via automatic `[assembly: KnownRequest]` propagation. The limitations below cover remaining edge cases.
 
 ---
 
-## Cross-Assembly Handler Dispatch (Blocker)
+## Exception Handlers Not Fused for Cross-Assembly Requests
 
-**Status:** Known issue, being tracked for resolution.
+Same-assembly requests get compile-time exception handler/action blocks because the generator sees the `IRequestExceptionHandler<TReq, TResp, TEx>` class declarations. Cross-assembly pipelines cannot know which exception types are handled, so they omit exception blocks entirely.
 
-This is the primary limitation of MDator in its current form. Each assembly that references MDator gets its own `GeneratedMediator` with a compile-time switch that only covers handlers **defined in that assembly**. The `IMediator` registration uses `TryAdd`, so whichever assembly's module initializer runs first wins.
+**Workaround:** Handle exceptions inside the handler itself or via a pipeline behavior.
 
-**What this means in practice:**
+---
 
-- If your composition root (e.g., the host project) has no handlers of its own, its `GeneratedMediator` has an empty switch and every request falls through to the runtime fallback path.
-- The runtime fallback path (via `RuntimeDispatch`) resolves handlers from DI using `MakeGenericMethod`. This **works correctly** because each assembly's module initializer still registers its handlers in DI -- it is just slower than the compile-time switch.
-- Pipeline behaviors are also chained correctly in the fallback path.
+## Notification Fallback Silently Drops Unknown Types
 
-**Workaround:** For single-assembly applications (where all handlers are in the same project that calls `AddMDator`), this limitation does not apply -- the compile-time switch covers all handlers. For multi-assembly solutions, the runtime fallback ensures correct behavior at the cost of the compile-time dispatch optimization.
+When `Publish<T>` is called with a notification type not in the compile-time switch (and not advertised via `[assembly: KnownRequest]`), the generated code returns `Task.CompletedTask` -- silently dropping the notification. There is no `RuntimeDispatch.PublishFallback` equivalent.
 
-See [Cross-Assembly Scenarios](Cross-Assembly-Scenarios) for a detailed explanation and design options.
+This does **not** affect notifications from assemblies that reference the full MDator package (those are automatically advertised). It only affects truly dynamic notification types.
 
 ---
 
@@ -69,7 +67,8 @@ These diagnostics are planned for a future release. Currently, missing handlers 
 
 | Limitation | Severity | Workaround |
 |---|---|---|
-| Cross-assembly handler dispatch | Moderate | Runtime fallback works correctly; single-assembly projects unaffected |
+| Exception handlers not fused cross-assembly | Low | Use pipeline behavior or handle in handler |
+| Notification fallback drops unknown types | Low | Only affects dynamic types; referenced assemblies are auto-discovered |
 | Open generic handlers | Low | Handled via DI runtime fallback automatically |
 | Single handler per request | Low | Ensure one handler per request type |
 | Exception handling for void requests | Low | Use a pipeline behavior instead |

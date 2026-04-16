@@ -155,7 +155,7 @@ public Task<TResponse> Send<TResponse>(
 
 Cases are sorted by inheritance depth (most derived first) to prevent unreachable case errors. The `(Task<TResponse>)(object)` cast bridges between the concrete `Task<User>` and the generic `Task<TResponse>`.
 
-The `default` case delegates to `SendUnknown`, which calls `RuntimeDispatch.SendFallback` -- a DI-based fallback for request types not known at compile time in this assembly (see [Cross-Assembly Scenarios](Cross-Assembly-Scenarios)).
+The switch includes both same-assembly handlers and cross-assembly request types discovered via `[assembly: KnownRequest]` on referenced assemblies. The `default` case delegates to `SendUnknown`, which calls `RuntimeDispatch.SendFallback` -- a DI-based fallback for request types not advertised by any referenced assembly (see [Cross-Assembly Scenarios](Cross-Assembly-Scenarios)).
 
 Similar dispatch switches exist for `Send<TRequest>` (void), `Send(object)`, `CreateStream<TResponse>`, `CreateStream(object)`, `Publish<TNotification>`, and `Publish(object)`.
 
@@ -291,7 +291,7 @@ When exploring a generated `MDatorGenerated.g.cs` file:
 - **Check runtime behavior fallback** -- Search for `_cfg.FuseOnly`. The `if (!_cfg.FuseOnly)` block contains the runtime behavior enumeration.
 - **Find exception handling** -- Look for `try` / `catch (global::System.Exception __ex)` blocks within `SendCore_*` methods.
 - **Understand notification dispatch** -- Search for `PublishCore_` to see how each notification type fans out to its handlers.
-- **Check the switch** -- The top-level `Send<TResponse>` method shows which request types are known at compile time. Any type not in the switch falls through to `RuntimeDispatch`.
+- **Check the switch** -- The top-level `Send<TResponse>` method shows which request types are known at compile time, including cross-assembly types from `[assembly: KnownRequest]`. Any type not in the switch falls through to `RuntimeDispatch`.
 
 ---
 **Previous:** [How It Works](How-It-Works) | **Next:** [Cross-Assembly Scenarios](Cross-Assembly-Scenarios)

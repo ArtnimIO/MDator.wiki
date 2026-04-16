@@ -177,7 +177,7 @@ This uses a runtime type switch to route to the correct `SendCore_*` method or t
 
 ### Cross-assembly dispatch
 
-If your handlers are spread across multiple assemblies and the composition root project has no handlers of its own, the generated mediator in the host project will have an empty compile-time switch. Requests will fall through to the runtime DI fallback path, which resolves handlers and chains behaviors via `RuntimeDispatch`. This works correctly but bypasses the compile-time optimization. See [Cross-Assembly Scenarios](Cross-Assembly-Scenarios) for details and recommended patterns.
+Multi-assembly setups work automatically. Each handler library's generator emits `[assembly: KnownRequest(typeof(...))]` attributes, and the host project's generator reads these to include all cross-assembly request types in its compile-time switch. Ensure handler libraries reference the full `MDator` package (not just `MDator.Abstractions`) so the generator runs. See [Cross-Assembly Scenarios](Cross-Assembly-Scenarios) for details.
 
 ### Open generic handlers
 
