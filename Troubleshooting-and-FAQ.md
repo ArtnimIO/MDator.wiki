@@ -163,15 +163,19 @@ Closed behaviors (targeting a specific request type) are discovered by the gener
 
 ### What is the RegisterServicesFromAssemblyContaining method for?
 
-`RegisterServicesFromAssemblyContaining<T>()` and `RegisterServicesFromAssembly(Assembly)` are source-compatibility markers for MediatR migration. They are no-ops at runtime -- the source generator handles handler discovery at compile time, not through assembly scanning.
+`RegisterServicesFromAssemblyContaining<T>()`, `RegisterServicesFromAssembly(Assembly)`, and `RegisterServicesFromAssemblies(params Assembly[])` are source-compatibility shims for MediatR migration. They have **no effect** -- the source generator scans the consuming compilation directly, so handler discovery is automatic. The shims exist purely so MediatR config code keeps compiling during migration.
 
-These methods exist so that code migrated from MediatR compiles without changes:
+The analyzer **`MDATOR0001`** flags every call at `Info` severity so you can find and remove them. The recommended replacement is to drop the configure callback when it has no other content:
 
 ```csharp
+// Before (MediatR migration carryover):
 services.AddMDator(cfg =>
 {
-    cfg.RegisterServicesFromAssemblyContaining<Program>();  // No-op, but compiles
+    cfg.RegisterServicesFromAssemblyContaining<Program>();  // MDATOR0001
 });
+
+// After:
+services.AddMDator();
 ```
 
 ---

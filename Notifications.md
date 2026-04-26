@@ -138,6 +138,12 @@ services.AddMDator(cfg =>
 
 For more detail on each strategy and guidance on choosing between them, see [Notification Publishers](Notification-Publishers).
 
+## What If There Is No Handler?
+
+`Publish` completes silently when no `INotificationHandler<T>` is registered for the notification type -- this matches MediatR's behaviour and applies whether the dispatch happens via the compile-time switch or the runtime fallback. The publisher strategy still runs over an empty handler list and returns `Task.CompletedTask`.
+
+For notification types not in the compile-time switch (for example, types loaded from a plugin assembly that did not run the source generator), dispatch goes through `RuntimeDispatch.PublishFallback`, which resolves handlers from DI for the runtime notification type. Earlier MDator releases short-circuited the default arm to `Task.CompletedTask`, silently dropping the message even when handlers were registered; that gap was closed in v0.3.
+
 ## How It Works Internally
 
 When you call `mediator.Publish(new OrderPlaced(7))`, the generated code:

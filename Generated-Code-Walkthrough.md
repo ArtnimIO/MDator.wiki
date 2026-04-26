@@ -155,7 +155,7 @@ public Task<TResponse> Send<TResponse>(
 
 Cases are sorted by inheritance depth (most derived first) to prevent unreachable case errors. The `(Task<TResponse>)(object)` cast bridges between the concrete `Task<User>` and the generic `Task<TResponse>`.
 
-The switch includes both same-assembly handlers and cross-assembly request types discovered via `[assembly: KnownRequest]` on referenced assemblies. The `default` case delegates to `SendUnknown`, which calls `RuntimeDispatch.SendFallback` -- a DI-based fallback for request types not advertised by any referenced assembly (see [Cross-Assembly Scenarios](Cross-Assembly-Scenarios)).
+The switch includes both same-assembly handlers and cross-assembly request types discovered via `[assembly: KnownRequest]` on referenced assemblies. The `default` case delegates to `SendUnknown`, which calls `RuntimeDispatch.SendFallback` -- a DI-based fallback for request types not advertised by any referenced assembly (see [Cross-Assembly Scenarios](Cross-Assembly-Scenarios)). The fallback caches a compiled delegate per runtime type, so the warm path is close to the compile-time switch in cost.
 
 Similar dispatch switches exist for `Send<TRequest>` (void), `Send(object)`, `CreateStream<TResponse>`, `CreateStream(object)`, `Publish<TNotification>`, and `Publish(object)`.
 
@@ -280,6 +280,8 @@ private Task PublishCore_OrderPlaced(OrderPlaced notification, CancellationToken
     return _publisher.Publish(__list, notification, ct);
 }
 ```
+
+Notification types not present in the compile-time switch fall through to `RuntimeDispatch.PublishFallback`, which performs the same handler resolution and publisher dispatch for the runtime type. Earlier MDator releases short-circuited the default arm to `Task.CompletedTask`, silently dropping the message; that gap was closed in v0.3.
 
 ## Reading Tips
 

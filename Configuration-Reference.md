@@ -59,26 +59,23 @@ cfg.AddBehavior(
     ServiceLifetime.Scoped);
 ```
 
-### RegisterServicesFromAssemblyContaining&lt;T&gt;()
+### RegisterServicesFromAssemblyContaining&lt;T&gt;(), RegisterServicesFromAssembly(Assembly), RegisterServicesFromAssemblies(params Assembly[])
 
-Source-compatibility marker. At runtime this is a no-op -- it returns `this` and does nothing. The source generator sees the call site at compile time and uses it to determine which assemblies to scan. This allows MediatR-style registration code to compile unchanged:
+These three methods are MediatR source-compatibility shims. They return `this` and do nothing -- the source generator scans the consuming compilation directly, so handler discovery is automatic. The shims exist so MediatR config code keeps compiling during migration.
+
+The analyzer **`MDATOR0001`** flags every call at `Info` severity so migrators can find and remove them. The analyzer is `Info`-level (not `Warning`) so it never breaks `TreatWarningsAsErrors` builds.
 
 ```csharp
+// All three are no-ops. MDATOR0001 flags each call.
 cfg.RegisterServicesFromAssemblyContaining<Program>();
+cfg.RegisterServicesFromAssembly(typeof(Program).Assembly);
+cfg.RegisterServicesFromAssemblies(typeof(Program).Assembly, typeof(MyHandler).Assembly);
 ```
 
-### RegisterServicesFromAssembly(Assembly)
-
-Source-compatibility marker. Runtime no-op. Delegates to the same compile-time mechanism as `RegisterServicesFromAssemblyContaining<T>()`.
-
-### RegisterServicesFromAssemblies(params Assembly[])
-
-Source-compatibility marker. Calls `RegisterServicesFromAssembly` for each assembly in the array. Runtime no-op.
+The recommended replacement is to drop the configure callback when it has no other content:
 
 ```csharp
-cfg.RegisterServicesFromAssemblies(
-    typeof(Program).Assembly,
-    typeof(MyHandler).Assembly);
+services.AddMDator();
 ```
 
 ## Internal Properties (EditorBrowsable.Never)
@@ -172,12 +169,13 @@ services.AddMDator(cfg =>
         typeof(IPipelineBehavior<GetUser, User>),
         typeof(GetUserCacheBehavior),
         ServiceLifetime.Scoped);
-
-    // Source-compat markers (no-op at runtime, visible to generator at compile time)
-    cfg.RegisterServicesFromAssemblyContaining<Program>();
-    cfg.RegisterGenericHandlers = true;
 });
 ```
+
+> The `RegisterServicesFromAssembly*` shims and `RegisterGenericHandlers` are
+> intentionally omitted from this example -- they are MediatR source-compat
+> no-ops. The `MDATOR0001` analyzer flags the method shims so migrators can
+> remove them.
 
 ---
 **Previous:** [Exception Handling](Exception-Handling) | **Next:** [Notification Publishers](Notification-Publishers)

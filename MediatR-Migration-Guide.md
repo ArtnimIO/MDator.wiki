@@ -38,19 +38,11 @@ A project-wide find-replace handles this in seconds. No other using directives a
 In your composition root (typically `Program.cs` or `Startup.cs`):
 
 ```diff
-- services.AddMediatR(cfg =>
-+ services.AddMDator(cfg =>
-  {
-      cfg.RegisterServicesFromAssemblyContaining<Program>();
-  });
-```
-
-The simplest form:
-
-```diff
 - services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining<Program>());
 + services.AddMDator();
 ```
+
+`AddMDator()` with no callback is the right form for most migrations. The source generator already discovered all handlers at build time, so no scanning configuration is needed at runtime. (If you keep the `RegisterServicesFromAssemblyContaining<T>` call, the `MDATOR0001` analyzer will flag it -- see Step 5.)
 
 ### Step 4: Convert Open Behaviors
 
@@ -74,17 +66,17 @@ The `Order` property controls nesting: lower values run outermost (closest to th
 
 ### Step 5: Assembly Scanning
 
-MediatR's `RegisterServicesFromAssemblies` still compiles in MDator as a source-compatibility marker. The calls are no-ops at runtime -- the source generator discovers handlers at compile time by scanning the project's source files.
+MediatR's `RegisterServicesFromAssemblies`, `RegisterServicesFromAssembly`, and `RegisterServicesFromAssemblyContaining<T>` still compile in MDator as source-compatibility shims, but they have **no effect** -- handler discovery is driven by the source generator scanning the consuming compilation directly. The shims exist purely so MediatR config code keeps building during migration.
 
 ```csharp
-// This compiles and works, but is a runtime no-op.
-// The generator does the actual scanning at build time.
+// Compiles, but does nothing. The MDATOR0001 analyzer flags this at Info
+// severity so migrators can find and remove the call.
 cfg.RegisterServicesFromAssemblies(
     typeof(Program).Assembly,
     typeof(MyHandler).Assembly);
 ```
 
-You can safely leave these calls in place or remove them.
+The recommended action is to remove these calls during migration. The analyzer surfaces them in the IDE as a hint without breaking `TreatWarningsAsErrors` builds.
 
 ### Step 6: RegisterGenericHandlers
 

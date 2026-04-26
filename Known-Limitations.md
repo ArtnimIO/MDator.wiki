@@ -14,14 +14,6 @@ Same-assembly requests get compile-time exception handler/action blocks because 
 
 ---
 
-## Notification Fallback Silently Drops Unknown Types
-
-When `Publish<T>` is called with a notification type not in the compile-time switch (and not advertised via `[assembly: KnownRequest]`), the generated code returns `Task.CompletedTask` -- silently dropping the notification. There is no `RuntimeDispatch.PublishFallback` equivalent.
-
-This does **not** affect notifications from assemblies that reference the full MDator package (those are automatically advertised). It only affects truly dynamic notification types.
-
----
-
 ## Open Generic Handlers
 
 Open generic handlers (e.g., `RevertEntityCommandHandler<TEntity> : IRequestHandler<RevertEntityCommand<TEntity>, Result>`) are discovered by the source generator but are intentionally excluded from the compile-time switch. They fall through to the DI runtime fallback path, which resolves them correctly via `MakeGenericMethod`.
@@ -50,16 +42,20 @@ If you need exception handling for void requests, use a pipeline behavior to cat
 
 ---
 
-## No Compile-Time Diagnostics Yet
+## Limited Compile-Time Diagnostics
 
-MDator does not currently emit compile-time warnings or errors for common mistakes:
+MDator currently ships one analyzer:
+
+- **`MDATOR0001`** -- Flags calls to the MediatR source-compat shims (`MDatorConfiguration.RegisterServicesFromAssembly`, `RegisterServicesFromAssemblies`, `RegisterServicesFromAssemblyContaining<T>`) at `Info` severity, telling migrators the call has no effect and can be removed.
+
+The following diagnostics are planned for future releases:
 
 - Missing handler for a request type
 - Duplicate handlers for the same request type
 - Open behavior attribute referencing a type that does not implement `IPipelineBehavior<,>` or `IStreamPipelineBehavior<,>`
 - `[assembly: OpenBehavior(...)]` on a type that is not an open generic
 
-These diagnostics are planned for a future release. Currently, missing handlers will result in a runtime exception when `Send` is called.
+Currently, missing handlers result in a runtime exception when `Send` is called.
 
 ---
 
@@ -68,11 +64,10 @@ These diagnostics are planned for a future release. Currently, missing handlers 
 | Limitation | Severity | Workaround |
 |---|---|---|
 | Exception handlers not fused cross-assembly | Low | Use pipeline behavior or handle in handler |
-| Notification fallback drops unknown types | Low | Only affects dynamic types; referenced assemblies are auto-discovered |
 | Open generic handlers | Low | Handled via DI runtime fallback automatically |
 | Single handler per request | Low | Ensure one handler per request type |
 | Exception handling for void requests | Low | Use a pipeline behavior instead |
-| No compile-time diagnostics | Low | Runtime errors surface issues; diagnostics planned |
+| No compile-time diagnostics | Low | `MDATOR0001` flags MediatR-compat no-op shims; broader diagnostics planned |
 
 ---
 

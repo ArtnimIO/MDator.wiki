@@ -423,7 +423,7 @@ Marker interface for a notification broadcast to many handlers via `IPublisher.P
 The following types are part of the runtime infrastructure used by MDator's generated code. They are marked `[EditorBrowsable(EditorBrowsableState.Never)]` and should not be depended on directly:
 
 - **`MDatorGeneratedHook`** -- Static class holding a list of `Action<IServiceCollection, MDatorConfiguration>` registration callbacks. Populated by module initializers in each assembly that contains handlers.
-- **`RuntimeDispatch`** -- Static class providing DI-based runtime dispatch for request types not known at compile time. This is the fallback path for cross-assembly handler dispatch.
+- **`RuntimeDispatch`** -- Static class providing DI-based runtime dispatch for request and notification types not known at compile time. Exposes `SendFallback`, `SendVoidFallback`, `SendObjectFallback`, `StreamFallback`, `StreamObjectFallback`, and `PublishFallback`. Each entry point caches a compiled, strongly-typed delegate per runtime type so the warm path matches the compile-time switch in cost.
 - **`GeneratedMediator`** -- The source-generator-emitted class (one per assembly) that implements `IMediator` with compile-time type switches. Contains the fast path for same-assembly requests.
 
 These types may change between versions without notice. See [How It Works](How-It-Works) and [Generated Code Walkthrough](Generated-Code-Walkthrough) for an explanation of the generated code architecture.

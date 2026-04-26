@@ -93,7 +93,11 @@ public sealed class KnownRequestAttribute(Type requestType) : Attribute
 
 ## RuntimeDispatch Fallback
 
-A `RuntimeDispatch` fallback remains for request types not advertised via `[assembly: KnownRequest]` -- for example, types loaded from plugins or constructed dynamically at runtime. The fallback uses `MakeGenericMethod` to close the generic dispatch and resolves handlers from DI. It is functionally complete (supports pre/post processors, open behaviors, runtime behaviors) but slower than the compile-time path.
+A `RuntimeDispatch` fallback remains for request types not advertised via `[assembly: KnownRequest]` -- for example, types loaded from plugins or constructed dynamically at runtime. It is functionally complete (supports pre/post processors, open behaviors, runtime behaviors, and notifications via `PublishFallback`).
+
+**Performance:** the first call per `(TRequest, TResponse)` pair builds an Expression-tree thunk that closes the open generic and casts the request to its runtime type. Subsequent calls hit a `ConcurrentDictionary` lookup and invoke a strongly-typed delegate -- no `MakeGenericMethod`, no `MethodInfo.Invoke`, no `object[]` argument array allocation. The warm path is close to the compile-time switch in cost.
+
+**Notifications:** unknown notification types route to `RuntimeDispatch.PublishFallback`, which resolves `INotificationHandler<T>` instances from DI for the runtime type and dispatches them through the active `INotificationPublisher`. Earlier MDator releases silently dropped these notifications by returning `Task.CompletedTask`; that is no longer the case.
 
 **Source:** `src/MDator/RuntimeDispatch.cs`
 
@@ -101,7 +105,6 @@ A `RuntimeDispatch` fallback remains for request types not advertised via `[asse
 
 - **Exception handlers** are not fused for cross-assembly requests. Use pipeline behaviors for cross-assembly exception handling.
 - **Open generic handlers** cannot participate in the compile-time switch (`typeof()` cannot represent open generics). They always use the DI runtime path.
-- **Notifications** from assemblies that don't reference the full MDator package (only `MDator.Abstractions`) will not have `KnownRequest` attributes and will be silently dropped by the consuming mediator if not in its switch.
 
 See [Known Limitations](Known-Limitations) for the full list.
 
